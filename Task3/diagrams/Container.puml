@@ -1,0 +1,94 @@
+@startuml
+title BankStandart™ Container Diagram
+
+top to bottom direction
+
+!include c4_templates/C4_Component.puml
+
+Person(siteUser,"Site User","A user of site of the BankStandart™ system")
+Person(internetBankUser,"Internet-Bank User","A user of Internet-bank")
+Person(callCenterOperator,"Call Center Operator","")
+Person(partnerCallCenterOperator,"PartnerCall Center Operator","")
+Person(backOfficeManager,"Back-office manager","")
+Person(frontOfficeManager,"Front-office manager","")
+
+Boundary(bankStandartSystem,"BankStandart™ System") {
+  Boundary(kubernetesCluster,"Kubernetes Cluster") {
+    Container(ratesService,"RatesService","Spring Boot/Java","Process Deposit Rates")
+    Container(callCenterIntegrationService,"Call Center Integration Service","Spring Boot/Java","Process Deposit Requests From Call Center")
+    Container(externalCallCenterIntegrationService,"External Call Center Integration Service","Spring Boot/Java","Process Deposit Requests From External Call Center")
+    Container(internetBankIntegrationService,"Internet Bank Integration Service","Spring Boot/Java","Process Deposit Requests From Internet Bank")
+    Container(siteIntegrationService,"Site Integration Service","Spring Boot/Java","Process Deposit Requests From Site")
+    Container(depositService,"Deposit Service","Spring Boot/Java","Process Deposit Requests")
+    Boundary(callCenter,"Call Center") {
+      Container(callCenterFrontend,"Call Center Frontend Application","React.js","Call Center Frontend Application")
+      Container(callCenterBackend,"Call Center Backend Application","Spring Boot/Java","Call Center Backend Application")
+      ContainerDb(callCenterDatabase,"Call Center Database","PostgreSQL","Stores call center data")
+    }
+  }
+  Boundary(internetBank,"Internet-Bank System") {
+    Container(internetBankApplication,"Internet-Bank Application","ASP.NET","Internet-Bank Application")
+    ContainerDb(internetBankDatabase,"Internet-Bank Database","MS SQL","Stores internet-bank data")
+  }
+  Boundary(abs,"ABS System") {
+    ContainerDb(absDatabase,"ABS Database","Oracle","Stores ABS data and Business Logic(PL/SQL)")
+  }
+  Boundary(site,"Website") {
+    Container(siteApplication,"Site Web Application","React.js/PHP","Bank Web Site")
+  }
+  Container(smsGateway,"SMS Gateway","SMS Gateway")
+  Container(bankEmailServer,"Bank EMail Server","Stores EMail Letters")
+  ContainerQueue(kafka,"Message Broker","Kafka","Process message queues")
+  ContainerDb(newServicesDatabase,"Database For New Services","PostgreSQL","Stores data for new services")
+}
+
+System_Ext(telecomOperator,"Telecom Operator System")
+System_Ext(centerBankSystem,"Center Bank System")
+System_Ext(partnerCallCenter,"Partner Call Center")
+
+Rel(internetBankApplication,internetBankDatabase,"Stores data")
+Rel(callCenterFrontend,callCenterBackend,"REST API")
+Rel(callCenterBackend,callCenterDatabase,"Stores data")
+
+Rel(smsGateway,telecomOperator,"Send SMS")
+
+Rel(siteUser,siteApplication,"Send Deposit Request (HTTPS)")
+
+Rel(internetBankUser, internetBankApplication, "Working with accounts (HTTPS)")
+
+Rel(centerBankSystem, bankEmailServer, "Send Email With Key Rate")
+Rel(ratesService, bankEmailServer, "Receive Email With Key-Rate")
+
+Rel(partnerCallCenter, ratesService, "Get rates data (HTTPS)")
+Rel(callCenterBackend, ratesService, "Get rates data (HTTPS)")
+Rel(internetBankApplication, ratesService, "Get rates data (HTTPS)")
+
+Rel(internetBankApplication, absDatabase, "Process operations")
+
+Rel(ratesService, newServicesDatabase, "Stores data")
+
+Rel(abs, smsGateway, "Send SMS")
+
+Rel(siteApplication,siteIntegrationService,"Send Process Deposit Requests")
+Rel(siteIntegrationService,siteApplication, "Get Deposit Offers")
+
+Rel(callCenterBackend, callCenterIntegrationService, "Send Deposit Requests")
+Rel(partnerCallCenter, externalCallCenterIntegrationService, "Send Deposit Requests (HTTPS)")
+Rel(internetBankApplication, internetBankIntegrationService, "Send Deposit Requests (HTTPS)")
+Rel(callCenterIntegrationService, kafka, "Send Deposit Requests")
+Rel(externalCallCenterIntegrationService, kafka, "Send Deposit Requests")
+Rel(internetBankIntegrationService, kafka, "Send Deposit Requests")
+Rel(siteIntegrationService, kafka, "Send Deposit Requests")
+Rel(depositService, kafka, "Get Deposit Requests For Processing")
+Rel(depositService, absDatabase, "Send Deposit Requests For processing")
+Rel(depositService, newServicesDatabase, "Stores Data")
+Rel(absDatabase, depositService, "Deposit Requests Processing Answers")
+Rel(depositService, smsGateway, "Send SMS")
+
+Rel(backOfficeManager, abs, "Working with accounts")
+Rel(frontOfficeManager, abs, "Working with accounts")
+
+Rel(callCenterOperator, callCenterFrontend, "Working with accounts")
+Rel(partnerCallCenterOperator, partnerCallCenter, "Working with accounts")
+
+@enduml
